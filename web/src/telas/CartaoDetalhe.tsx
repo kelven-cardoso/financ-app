@@ -102,7 +102,7 @@ export function CartaoDetalhe({ id }: { id: number }) {
                   </span>
                   {fatura.valor_ajustado !== null && (
                     <span className="nota">
-                      Total informado <Dinheiro valor={fatura.valor_ajustado} />
+                      {fatura.conferida_banco ? 'Total da fatura do banco' : 'Total informado'} <Dinheiro valor={fatura.valor_ajustado} />
                       {fatura.apos_ajuste ? <> mais <Dinheiro valor={fatura.apos_ajuste} /> lançados depois</> : null}
                     </span>
                   )}

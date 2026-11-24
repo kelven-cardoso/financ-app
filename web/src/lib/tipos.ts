@@ -30,6 +30,10 @@ export type Fatura = {
   valor_ajustado: number | null;
   valor_fatura: number;
   apos_ajuste: number | null;
+  /** total do PDF do banco desta fatura, quando já foi lido */
+  total_banco?: number | null;
+  /** o total da fatura é o do banco (conferência completa) */
+  conferida_banco?: boolean;
   ajustado_em: string | null;
   paga: boolean;
   data_pagamento: string | null;

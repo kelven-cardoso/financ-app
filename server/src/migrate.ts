@@ -6,6 +6,7 @@ import financ16 from './sql/financ_16_acertos.sql';
 import financ17 from './sql/financ_17_resumos_auto.sql';
 import financ18 from './sql/financ_18_captura.sql';
 import financ19 from './sql/financ_19_sem_captura.sql';
+import financ20 from './sql/financ_20_fatura_banco.sql';
 import { sql } from './db.js';
 
 /**
@@ -84,6 +85,7 @@ const MIGRACOES_FINANC: { versao: number; sql: string }[] = [
   { versao: 1017, sql: financ17 },
   { versao: 1018, sql: financ18 },
   { versao: 1019, sql: financ19 },
+  { versao: 1020, sql: financ20 },
 ];
 
 export async function migrar(): Promise<void> {
