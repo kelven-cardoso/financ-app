@@ -11,6 +11,42 @@ export async function digitalDisponivel(): Promise<boolean> {
   }
 }
 
+// ---------------------------------------------------------------- digital só onde faz sentido
+// No computador o navegador diz que "tem digital" por causa do Windows Hello (PIN) ou da passkey
+// do celular por QR code. Por isso o app só pede a digital sozinho no celular/tablet, ou no
+// aparelho em que ela foi ativada de propósito em Ajustes › Segurança.
+
+const CHAVE_DIGITAL_AQUI = 'financ.digital-aqui';
+
+function ehCelular(): boolean {
+  const ua = navigator.userAgent;
+  // iPad recente se apresenta como Mac, mas tem tela de toque
+  return /Android|iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+}
+
+function digitalAtivadaAqui(): boolean {
+  try {
+    return localStorage.getItem(CHAVE_DIGITAL_AQUI) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function marcarDigitalAqui(ativa: boolean): void {
+  try {
+    if (ativa) localStorage.setItem(CHAVE_DIGITAL_AQUI, '1');
+    else localStorage.removeItem(CHAVE_DIGITAL_AQUI);
+  } catch {
+    /* sem armazenamento */
+  }
+}
+
+/** o app deve oferecer (e pedir) a digital neste aparelho? */
+export async function digitalNesteAparelho(): Promise<boolean> {
+  if (!ehCelular() && !digitalAtivadaAqui()) return false;
+  return digitalDisponivel();
+}
+
 /** entrar ou desbloquear com a digital (conferido pelo servidor) */
 export async function usarDigital(fluxo: 'entrar' | 'desbloquear'): Promise<void> {
   const opcoes = await api<Parameters<typeof startAuthentication>[0]['optionsJSON']>('POST', '/api/auth/digital/opcoes', { fluxo });
@@ -29,6 +65,7 @@ export async function cadastrarDigital(nome: string): Promise<void> {
   const opcoes = await api<Parameters<typeof startRegistration>[0]['optionsJSON']>('POST', '/api/auth/digital/registro/opcoes', {});
   const resposta = await startRegistration({ optionsJSON: opcoes });
   await api('POST', '/api/auth/digital/registro', { resposta, nome });
+  marcarDigitalAqui(true);
 }
 
 /** traduz os erros do navegador/Android para algo que dá para resolver */

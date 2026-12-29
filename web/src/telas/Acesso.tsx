@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Fingerprint, KeyRound, LockKeyhole, WifiOff } from 'lucide-react';
 import { useFinanc } from '../lib/estado';
-import { digitalDisponivel, erroDigital } from '../lib/digital';
+import { digitalNesteAparelho, erroDigital } from '../lib/digital';
 
 function Marca() {
   return (
@@ -78,7 +78,7 @@ export function Entrar({ configurado, digitais, semRede }: { configurado: boolea
   const [temDigital, setTemDigital] = useState(false);
 
   useEffect(() => {
-    digitalDisponivel().then(setTemDigital);
+    digitalNesteAparelho().then(setTemDigital);
   }, []);
 
   if (!configurado) {
@@ -152,7 +152,7 @@ export function Bloqueado({ digitais, offline }: { digitais: number; offline: bo
   const podeDigital = digitais > 0 && temDigital && (!offline || (perfil?.chaves.length ?? 0) > 0);
 
   useEffect(() => {
-    digitalDisponivel().then(setTemDigital);
+    digitalNesteAparelho().then(setTemDigital);
   }, []);
 
   // a internet voltou: recarrega para liberar o desbloqueio com senha
@@ -205,7 +205,7 @@ export function Bloqueado({ digitais, offline }: { digitais: number; offline: bo
             <span className="digital-btn" aria-hidden="true"><LockKeyhole /></span>
           )}
           <h1>Financ bloqueado</h1>
-          <p>{podeDigital && !usarSenha ? 'Toque para desbloquear com a digital.' : offline ? 'Sem internet, só a digital desbloqueia (ative em Ajustes › Segurança). Com senha, conecte-se e tente de novo.' : 'Digite a senha para continuar.'}</p>
+          <p>{podeDigital && !usarSenha ? 'Toque para desbloquear com a digital.' : offline ? 'Sem internet, só a digital desbloqueia (ative no celular em Ajustes › Segurança). Com senha, conecte-se e tente de novo.' : 'Digite a senha para continuar.'}</p>
         </div>
         {erro && <div className="erro-form" role="alert">{erro}</div>}
         {(usarSenha || !podeDigital) && !offline && (
