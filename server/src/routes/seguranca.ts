@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { evento, exigirSessao, hashSenha, validarForcaSenha, verificarSenha } from '../auth.js';
 import { sql } from '../db.js';
 import { corpo, ErroApi, semCache } from '../http.js';
-import { chaveSpki } from '../webauthn.js';
+import { chaveSpki, opcoesAutenticacao, verificarAutenticacao } from '../webauthn.js';
 
 export async function rotasSeguranca(app: FastifyInstance): Promise<void> {
   app.get('/api/seguranca', async (req, reply) => {
@@ -82,19 +82,46 @@ export async function rotasSeguranca(app: FastifyInstance): Promise<void> {
     return { ok: true, encerradas: r.length };
   });
 
+  // esqueceu a senha atual: a digital, lida de novo na hora, vale no lugar dela
+  app.post('/api/seguranca/senha/opcoes', { config: { rateLimit: { max: 12, timeWindow: '1 minute' } } }, async (req, reply) => {
+    semCache(reply);
+    const s = await exigirSessao(req);
+    return opcoesAutenticacao('senha', s.id, s.passkey_id);
+  });
+
   app.post('/api/seguranca/senha', { config: { rateLimit: { max: 6, timeWindow: '1 minute' } } }, async (req) => {
     const s = await exigirSessao(req);
-    const { atual, nova } = corpo(z.object({ atual: z.string().min(1).max(200), nova: z.string().min(1).max(200) }), req);
-    const [u] = await sql<{ senha_hash: string | null }[]>`SELECT senha_hash FROM financ_app.usuario WHERE id = 1`;
-    if (!(await verificarSenha(atual, u.senha_hash))) {
-      await evento('senha_alterada', false, req);
-      throw new ErroApi(401, 'A senha atual não confere.', 'senha_incorreta');
-    }
+    const { atual, nova, resposta } = corpo(
+      z.object({
+        atual: z.string().min(1).max(200).optional(),
+        nova: z.string().min(1).max(200),
+        resposta: z.object({ id: z.string().max(400) }).passthrough().optional(),
+      }).refine((d) => (d.atual === undefined) !== (d.resposta === undefined), 'Confirme com a senha atual ou com a digital.'),
+      req,
+    );
     const fraca = validarForcaSenha(nova);
     if (fraca) throw new ErroApi(400, fraca, 'senha_fraca');
-    await sql`UPDATE financ_app.usuario SET senha_hash = ${await hashSenha(nova)}, senha_alterada_em = now() WHERE id = 1`;
+    let aparelho: string | null = null;
+    if (resposta) {
+      try {
+        aparelho = (await verificarAutenticacao('senha', s.id, resposta as never)).nome;
+      } catch (e) {
+        await evento('senha_alterada', false, req, { com: 'digital' });
+        throw e;
+      }
+    } else {
+      const [u] = await sql<{ senha_hash: string | null }[]>`SELECT senha_hash FROM financ_app.usuario WHERE id = 1`;
+      if (!(await verificarSenha(atual!, u.senha_hash))) {
+        await evento('senha_alterada', false, req);
+        throw new ErroApi(401, 'A senha atual não confere.', 'senha_incorreta');
+      }
+    }
+    // quem provou ser o dono encerra também o bloqueio por tentativas com a senha antiga
+    await sql`UPDATE financ_app.usuario
+                 SET senha_hash = ${await hashSenha(nova)}, senha_alterada_em = now(), falhas = 0, bloqueado_ate = NULL
+               WHERE id = 1`;
     await sql`UPDATE financ_app.sessoes SET revogada_em = now() WHERE id <> ${s.id} AND revogada_em IS NULL`;
-    await evento('senha_alterada', true, req);
+    await evento('senha_alterada', true, req, aparelho ? { com: 'digital', aparelho } : undefined);
     return { ok: true };
   });
 }

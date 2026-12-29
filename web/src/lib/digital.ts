@@ -18,6 +18,13 @@ export async function usarDigital(fluxo: 'entrar' | 'desbloquear'): Promise<void
   await api('POST', '/api/auth/digital/verificar', { fluxo, resposta });
 }
 
+/** troca a senha confirmando com a digital, sem precisar da senha atual */
+export async function trocarSenhaComDigital(nova: string): Promise<void> {
+  const opcoes = await api<Parameters<typeof startAuthentication>[0]['optionsJSON']>('POST', '/api/seguranca/senha/opcoes', {});
+  const resposta = await startAuthentication({ optionsJSON: opcoes });
+  await api('POST', '/api/seguranca/senha', { nova, resposta });
+}
+
 export async function cadastrarDigital(nome: string): Promise<void> {
   const opcoes = await api<Parameters<typeof startRegistration>[0]['optionsJSON']>('POST', '/api/auth/digital/registro/opcoes', {});
   const resposta = await startRegistration({ optionsJSON: opcoes });

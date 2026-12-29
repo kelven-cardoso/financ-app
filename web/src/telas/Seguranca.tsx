@@ -3,7 +3,7 @@ import { ArrowLeft, CheckCircle2, Fingerprint, KeyRound, Laptop, Pencil, Smartph
 import { api, ErroApi } from '../lib/api';
 import { useFinanc } from '../lib/estado';
 import { voltar, useFolhas } from '../lib/navegacao';
-import { cadastrarDigital, descreverNavegador, digitalDisponivel, erroDigital, nomeDoAparelho } from '../lib/digital';
+import { cadastrarDigital, descreverNavegador, digitalDisponivel, erroDigital, nomeDoAparelho, trocarSenhaComDigital } from '../lib/digital';
 import { dataHora } from '../lib/formato';
 import { Confirmar, CorpoFolha, RodapeFolha, useTorrada } from '../ui/base';
 
@@ -94,7 +94,8 @@ function FormRenomear({ fechar, id, atual, aoConcluir }: { fechar: () => void; i
   );
 }
 
-function FormSenha({ fechar }: { fechar: () => void }) {
+function FormSenha({ fechar, temDigital, aoConcluir }: { fechar: () => void; temDigital: boolean; aoConcluir: () => void }) {
+  const [comDigital, setComDigital] = useState(temDigital);
   const [atual, setAtual] = useState('');
   const [nova, setNova] = useState('');
   const [conf, setConf] = useState('');
@@ -107,11 +108,13 @@ function FormSenha({ fechar }: { fechar: () => void }) {
     if (nova !== conf) return setErro('As duas senhas novas não são iguais.');
     setOcupado(true);
     try {
-      await api('POST', '/api/seguranca/senha', { atual, nova });
+      if (comDigital) await trocarSenhaComDigital(nova);
+      else await api('POST', '/api/seguranca/senha', { atual, nova });
       torrada('Senha alterada. Os outros aparelhos vão pedir para entrar de novo.');
+      aoConcluir();
       fechar();
     } catch (err) {
-      setErro((err as Error).message);
+      setErro(comDigital ? erroDigital(err) : (err as Error).message);
       setOcupado(false);
     }
   };
@@ -119,10 +122,14 @@ function FormSenha({ fechar }: { fechar: () => void }) {
     <form onSubmit={salvar} style={{ display: 'contents' }}>
       <CorpoFolha>
         {erro && <div className="erro-form" role="alert">{erro}</div>}
-        <div className="campo">
-          <label htmlFor="s-atual">Senha atual</label>
-          <input id="s-atual" className="entrada" type="password" autoComplete="current-password" value={atual} onChange={(e) => setAtual(e.target.value)} required />
-        </div>
+        {comDigital ? (
+          <p className="nota" style={{ marginTop: 0 }}>Não precisa da senha atual: o aparelho vai pedir sua digital para confirmar.</p>
+        ) : (
+          <div className="campo">
+            <label htmlFor="s-atual">Senha atual</label>
+            <input id="s-atual" className="entrada" type="password" autoComplete="current-password" value={atual} onChange={(e) => setAtual(e.target.value)} required />
+          </div>
+        )}
         <div className="campo">
           <label htmlFor="s-nova">Nova senha</label>
           <input id="s-nova" className="entrada" type="password" autoComplete="new-password" value={nova} onChange={(e) => setNova(e.target.value)} required minLength={10} />
@@ -132,8 +139,13 @@ function FormSenha({ fechar }: { fechar: () => void }) {
           <label htmlFor="s-conf">Repita a nova senha</label>
           <input id="s-conf" className="entrada" type="password" autoComplete="new-password" value={conf} onChange={(e) => setConf(e.target.value)} required />
         </div>
+        {temDigital && (
+          <button type="button" className="link" onClick={() => { setComDigital(!comDigital); setErro(null); }}>
+            {comDigital ? 'Usar a senha atual' : 'Esqueci a senha atual: usar a digital'}
+          </button>
+        )}
       </CorpoFolha>
-      <RodapeFolha><button className="btn cheio" disabled={ocupado}>Alterar senha</button></RodapeFolha>
+      <RodapeFolha><button className="btn cheio" disabled={ocupado}>{comDigital && <Fingerprint aria-hidden="true" />} Alterar senha</button></RodapeFolha>
     </form>
   );
 }
@@ -235,7 +247,7 @@ export function Seguranca() {
           <section className="secao" aria-label="Senha">
             <div className="secao-cab"><h2>Senha</h2></div>
             <div className="grupo">
-              <button type="button" className="linha" onClick={() => abrir('Alterar senha', (f) => <FormSenha fechar={f} />)}>
+              <button type="button" className="linha" onClick={() => abrir('Alterar senha', (f) => <FormSenha fechar={f} temDigital={!!suporta && dados.digitais.length > 0} aoConcluir={depois} />)}>
                 <span className="linha-icone"><KeyRound /></span>
                 <span className="linha-texto">
                   <span className="linha-titulo" style={{ display: 'block' }}>Alterar senha</span>

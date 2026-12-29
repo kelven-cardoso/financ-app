@@ -11,7 +11,8 @@ import { cfg } from './config.js';
 import { sql } from './db.js';
 import { ErroApi } from './http.js';
 
-type Fluxo = 'registro' | 'entrar' | 'desbloquear';
+type Fluxo = 'registro' | 'entrar' | 'desbloquear' | 'senha';
+type FluxoAutenticacao = Exclude<Fluxo, 'registro'>;
 type Desafio = { fluxo: Fluxo; sessaoId: string | null; expira: number };
 
 // instância única: os desafios ficam em memória por 5 minutos
@@ -81,7 +82,7 @@ export async function verificarRegistro(sessaoId: string, resposta: Registration
   return credential.id;
 }
 
-export async function opcoesAutenticacao(fluxo: 'entrar' | 'desbloquear', sessaoId: string | null, passkeyPreferida: string | null) {
+export async function opcoesAutenticacao(fluxo: FluxoAutenticacao, sessaoId: string | null, passkeyPreferida: string | null) {
   const todas = await sql<{ id: string; transports: string[]; descobrivel: boolean | null }[]>`
     SELECT id, transports, descobrivel FROM financ_app.passkeys ORDER BY ultimo_uso DESC NULLS LAST`;
   if (todas.length === 0) throw new ErroApi(409, 'Nenhuma digital cadastrada ainda. Entre com a senha e ative em Segurança.', 'sem_digital');
@@ -101,7 +102,7 @@ export async function opcoesAutenticacao(fluxo: 'entrar' | 'desbloquear', sessao
   return opcoes;
 }
 
-export async function verificarAutenticacao(fluxo: 'entrar' | 'desbloquear', sessaoId: string | null, resposta: AuthenticationResponseJSON) {
+export async function verificarAutenticacao(fluxo: FluxoAutenticacao, sessaoId: string | null, resposta: AuthenticationResponseJSON) {
   const [pk] = await sql<PasskeyRow[]>`SELECT id, chave_publica, contador, transports, nome FROM financ_app.passkeys WHERE id = ${resposta.id}`;
   if (!pk) throw new ErroApi(401, 'Essa digital não está cadastrada neste app.', 'digital_desconhecida');
   let v;
