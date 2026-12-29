@@ -140,7 +140,7 @@ function FormSenha({ fechar, temDigital, aoConcluir }: { fechar: () => void; tem
           <input id="s-conf" className="entrada" type="password" autoComplete="new-password" value={conf} onChange={(e) => setConf(e.target.value)} required />
         </div>
         {temDigital && (
-          <button type="button" className="link" onClick={() => { setComDigital(!comDigital); setErro(null); }}>
+          <button type="button" className="btn fantasma peq" onClick={() => { setComDigital(!comDigital); setErro(null); }}>
             {comDigital ? 'Usar a senha atual' : 'Esqueci a senha atual: usar a digital'}
           </button>
         )}
