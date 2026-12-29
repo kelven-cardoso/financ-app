@@ -3,7 +3,7 @@ import { ArrowLeft, CheckCircle2, Fingerprint, KeyRound, Laptop, Pencil, Smartph
 import { api, ErroApi } from '../lib/api';
 import { useFinanc } from '../lib/estado';
 import { voltar, useFolhas } from '../lib/navegacao';
-import { cadastrarDigital, descreverNavegador, digitalDisponivel, erroDigital, nomeDoAparelho, trocarSenhaComDigital } from '../lib/digital';
+import { cadastrarDigital, descreverNavegador, digitalDisponivel, digitalNesteAparelho, erroDigital, marcarDigitalAqui, nomeDoAparelho, trocarSenhaComDigital } from '../lib/digital';
 import { dataHora } from '../lib/formato';
 import { Confirmar, CorpoFolha, RodapeFolha, useTorrada } from '../ui/base';
 
@@ -53,6 +53,8 @@ function FormNomeDigital({ fechar, aoConcluir }: { fechar: () => void; aoConclui
       fechar();
     } catch (err) {
       const n = (err as { name?: string }).name;
+      // o aparelho já tem a digital deste app: volta a oferecê-la aqui
+      if (n === 'InvalidStateError') marcarDigitalAqui(true);
       setErro(n === 'InvalidStateError' ? 'Este aparelho já tem uma digital cadastrada aqui.' : erroDigital(err, true));
       setOcupado(false);
     }
@@ -157,6 +159,7 @@ export function Seguranca() {
   const [dados, setDados] = useState<Dados | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [suporta, setSuporta] = useState<boolean | null>(null);
+  const [usaAqui, setUsaAqui] = useState(false);
 
   const carregar = useCallback(async () => {
     try {
@@ -170,10 +173,12 @@ export function Seguranca() {
   useEffect(() => {
     carregar();
     digitalDisponivel().then(setSuporta);
+    digitalNesteAparelho().then(setUsaAqui);
   }, [carregar, online]);
 
   const depois = async () => {
     await carregar();
+    digitalNesteAparelho().then(setUsaAqui);
     await atualizarPerfil().catch(() => undefined);
   };
 
@@ -226,7 +231,11 @@ export function Seguranca() {
                     <button type="button" className="icone-btn" aria-label={`Renomear ${d.nome}`} onClick={() => abrir('Renomear digital', (f) => <FormRenomear fechar={f} id={d.id} atual={d.nome} aoConcluir={depois} />)}><Pencil size={17} /></button>
                     <button type="button" className="icone-btn" aria-label={`Remover ${d.nome}`} onClick={() => abrir('Remover digital', (f) => (
                       <Confirmar fechar={f} perigo rotuloAcao="Remover" texto={`${d.nome} não vai mais entrar nem desbloquear com a digital.`}
-                        acao={async () => { await api('DELETE', `/api/seguranca/digitais/${encodeURIComponent(d.id)}`); await depois(); }} />
+                        acao={async () => {
+                          await api('DELETE', `/api/seguranca/digitais/${encodeURIComponent(d.id)}`);
+                          if (dados.sessao_atual.digital_vinculada === d.id) marcarDigitalAqui(false);
+                          await depois();
+                        }} />
                     ))}><Trash2 size={17} /></button>
                   </span>
                 </div>
@@ -247,7 +256,7 @@ export function Seguranca() {
           <section className="secao" aria-label="Senha">
             <div className="secao-cab"><h2>Senha</h2></div>
             <div className="grupo">
-              <button type="button" className="linha" onClick={() => abrir('Alterar senha', (f) => <FormSenha fechar={f} temDigital={!!suporta && dados.digitais.length > 0} aoConcluir={depois} />)}>
+              <button type="button" className="linha" onClick={() => abrir('Alterar senha', (f) => <FormSenha fechar={f} temDigital={usaAqui && dados.digitais.length > 0} aoConcluir={depois} />)}>
                 <span className="linha-icone"><KeyRound /></span>
                 <span className="linha-texto">
                   <span className="linha-titulo" style={{ display: 'block' }}>Alterar senha</span>
